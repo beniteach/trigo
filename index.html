@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Circunferencia Goniométrica Interactiva</title>
+  <!-- Tailwind CSS para diseño limpio y responsivo -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter para legibilidad en pizarra digital -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Estilo personalizado para los deslizadores */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #e2e8f0;
+      height: 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.3);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    canvas {
+      touch-action: none; /* Evita scroll al arrastrar el punto P en pantallas táctiles */
+    }
+
+    /* =========================================================================
+       ADAPTACIÓN RESPONSIVA POR ORIENTACIÓN (APAISADA vs VERTICAL)
+       ========================================================================= */
+    @media (orientation: landscape) {
+      #mainLayout {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 1rem;
+      }
+      #canvasPanel {
+        grid-column: span 7 / span 7;
+        order: 1;
+      }
+      #angleControlPanel {
+        grid-column: span 7 / span 7;
+        order: 3;
+      }
+      #reasonsPanel {
+        grid-column: span 5 / span 5;
+        order: 2;
+      }
+      #reductionPanel {
+        grid-column: span 5 / span 5;
+        order: 4;
+      }
+      /* En apaisado: 9 columnas x 2 filas exactas (o 18 en pantallas muy anchas) */
+      #notableAnglesContainer {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        gap: 0.3rem;
+      }
+      @media (min-width: 1580px) {
+        #notableAnglesContainer {
+          grid-template-columns: repeat(18, minmax(0, 1fr));
+        }
+      }
+    }
+
+    @media (orientation: portrait) {
+      #mainLayout {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+      /* 3/4 de ancho para la gráfica a la izquierda */
+      #canvasPanel {
+        grid-column: span 3 / span 3;
+        order: 1;
+        min-height: 400px;
+      }
+      /* 1/4 de ancho a la derecha para marcar/desmarcar las razones junto al canvas */
+      #reasonsPanel {
+        grid-column: span 1 / span 1;
+        order: 2;
+        padding: 0.65rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      /* Compactar tarjetas de razones en la columna estrecha (1/4) de vertical */
+      #reasonsPanel .reason-desc,
+      #reasonsPanel .reason-formula-hint,
+      #reasonsPanel .presets-label-extra,
+      #reasonsPanel #fundamentalIdentityBox {
+        display: none;
+      }
+      #reasonsPanel .reason-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      #reasonsPanel .reason-item {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 0.45rem 0.5rem;
+        gap: 0.15rem;
+      }
+      #reasonsPanel .reason-val {
+        font-size: 0.72rem;
+        padding-left: 1.35rem;
+      }
+      /* Debajo a ancho completo: controles de ángulo y reducción al 1er cuadrante */
+      #angleControlPanel {
+        grid-column: span 4 / span 4;
+        order: 3;
+      }
+      #reductionPanel {
+        grid-column: span 4 / span 4;
+        order: 4;
+      }
+      #notableAnglesContainer {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0.35rem;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900">
+
+  <!-- Cabecera compacta para aula -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 sm:px-6 shadow-xs">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-xs">
+          α
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">
+            Circunferencia Goniométrica <span class="text-slate-400 font-normal">(R = 1)</span>
+          </h1>
+          <p class="text-xs text-slate-500 hidden sm:block">
+            Visualización geométrica de razones trigonométricas y reducción al primer cuadrante
+          </p>
+        </div>
+      </div>
+
+      <!-- Indicador rápido del ángulo actual en cabecera -->
+      <div class="flex items-center gap-2 sm:gap-4 bg-slate-100 px-3.5 py-1.5 rounded-xl border border-slate-200">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Ángulo α</div>
+        <div id="headerAngleDeg" class="font-mono-num text-base sm:text-lg font-bold text-slate-900">30°</div>
+        <span class="text-slate-300">|</span>
+        <div id="headerAngleRad" class="font-mono-num text-sm sm:text-base font-semibold text-indigo-700">π/6 rad</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal: Canvas a la izquierda + Controles y Panel Didáctico a la derecha -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+
+    <!-- COLUMNA IZQUIERDA (7 cols en desktop): Lienzo Interactivo + Barra de Ángulos -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      
+      <!-- Contenedor del Canvas con controles flotantes de Zoom, Medidas y Gráficas -->
+      <div class="relative bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex-1 min-h-[420px] sm:min-h-[540px] flex flex-col">
+        
+        <!-- Barra superior dentro de la tarjeta del lienzo -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50/95 border-b border-slate-200/80 z-10">
+  <!-- Contenido principal: Adaptativo según orientación (Apaisada / Vertical) -->
+  <main id="mainLayout" class="flex-1 max-w-[1680px] w-full mx-auto p-2.5 sm:p-4">
+
+    <!-- 1. LIENZO INTERACTIVO (7/12 en apaisado | 3/4 izquierda en vertical) -->
+    <section id="canvasPanel" class="relative bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden min-h-[390px] sm:min-h-[490px] flex flex-col">
+      
+      <!-- Barra superior dentro de la tarjeta del lienzo -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50/95 border-b border-slate-200/80 z-10">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <!-- Interruptor de etiquetas y medidas sobre el dibujo -->
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs font-medium text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="toggleLabels" checked class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer">
+            <span>Etiquetas</span>
+          </label>
+
+          <span class="text-slate-300 hidden sm:inline">|</span>
+
+          <!-- Interruptor Gráfica Seno (derecha) -->
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs font-semibold text-[#e11d48] bg-rose-50/80 hover:bg-rose-100/80 px-2 py-1 rounded-lg border border-rose-200/80 transition">
+            <input type="checkbox" id="toggleSinGraph" checked class="w-3.5 h-3.5 rounded accent-[#e11d48] cursor-pointer">
+            <span>sen(x)</span>
+          </label>
+
+          <!-- Interruptor Gráfica Coseno (inferior) -->
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs font-semibold text-[#2563eb] bg-blue-50/80 hover:bg-blue-100/80 px-2 py-1 rounded-lg border border-blue-200/80 transition">
+            <input type="checkbox" id="toggleCosGraph" checked class="w-3.5 h-3.5 rounded accent-[#2563eb] cursor-pointer">
+            <span>cos(x)</span>
+          </label>
+        </div>
+
+        <!-- Controles de escala / zoom -->
+        <div class="flex items-center gap-1">
+          <button id="zoomOutBtn" title="Alejar vista" class="px-2 py-1 text-xs font-semibold bg-white border border-slate-200 rounded-lg hover:bg-slate-100 text-slate-700 transition cursor-pointer">
+            −
+          </button>
+          <span id="zoomLevelText" class="font-mono-num text-xs font-semibold text-slate-600 w-10 text-center">100%</span>
+          <button id="zoomInBtn" title="Acercar vista" class="px-2 py-1 text-xs font-semibold bg-white border border-slate-200 rounded-lg hover:bg-slate-100 text-slate-700 transition cursor-pointer">
+            +
+          </button>
+          <button id="zoomResetBtn" title="Restablecer vista" class="px-2 py-1 text-xs font-medium bg-white border border-slate-200 rounded-lg hover:bg-slate-100 text-slate-600 transition ml-0.5 cursor-pointer">
+            Centrar
+          </button>
+        </div>
+      </div>
+
+      <!-- Área del Canvas -->
+      <div id="canvasWrapper" class="relative flex-1 w-full h-full min-h-[340px] cursor-grab active:cursor-grabbing bg-white">
+        <canvas id="trigCanvas" class="block w-full h-full"></canvas>
+
+        <!-- Aviso contextual cuando alguna razón no existe (ej. tg 90°) -->
+        <div id="undefinedBanner" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto bg-amber-50/95 backdrop-blur-xs border border-amber-300 text-amber-950 px-3 py-2 rounded-xl shadow-sm text-xs flex items-start gap-2 max-w-md pointer-events-none">
+          <span class="text-amber-600 font-bold text-base leading-none mt-0.5">⚠</span>
+          <div id="undefinedBannerText"></div>
+        </div>
+
+        <!-- Ayuda sutil esquina superior derecha -->
+        <div class="hidden sm:block absolute top-2.5 right-3 bg-white/90 backdrop-blur-xs border border-slate-200/80 px-2.5 py-1 rounded-lg text-[11px] text-slate-500 pointer-events-none">
+          Arrastra <strong>P</strong> sobre la circunferencia
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. PANEL DE LAS 6 RAZONES TRIGONOMÉTRICAS (5/12 derecha en apaisado | 1/4 derecha en vertical) -->
+    <section id="reasonsPanel" class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-xs">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2.5 mb-2.5 border-b border-slate-100">
+        <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide">
+          Razones
+        </h2>
+        <div class="flex flex-wrap items-center gap-1">
+          <button id="presetBasicBtn" title="Mostrar básicas" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+            Bás<span class="presets-label-extra">icas</span>
+          </button>
+          <button id="presetAllBtn" title="Mostrar todas" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+            Tod<span class="presets-label-extra">as</span>
+          </button>
+          <button id="presetNoneBtn" title="Ocultar todas" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+            Ning<span class="presets-label-extra">una</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Lista de las 6 razones con checkbox, color y valor en tiempo real -->
+      <div class="reason-list grid grid-cols-1 gap-1.5">
+        
+        <!-- Seno -->
+        <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" id="chk_sin" checked class="w-4 h-4 rounded cursor-pointer accent-[#e11d48] shrink-0">
+            <span class="w-3 h-3 rounded-full bg-[#e11d48] shrink-0"></span>
+            <div class="truncate">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Seno <span class="reason-formula-hint font-normal text-slate-500">(sen α)</span></div>
+              <div class="reason-desc text-[11px] text-slate-500">Ordenada de P</div>
+            </div>
+          </div>
+          <div id="val_sin" class="reason-val font-mono-num text-xs sm:text-sm font-bold text-[#e11d48] shrink-0">1/2 (0.500)</div>
+        </label>
+
+        <!-- Coseno -->
+        <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" id="chk_cos" checked class="w-4 h-4 rounded cursor-pointer accent-[#2563eb] shrink-0">
+            <span class="w-3 h-3 rounded-full bg-[#2563eb] shrink-0"></span>
+            <div class="truncate">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Coseno <span class="reason-formula-hint font-normal text-slate-500">(cos α)</span></div>
+              <div class="reason-desc text-[11px] text-slate-500">Abscisa de P</div>
+            </div>
+          </div>
+          <div id="val_cos" class="reason-val font-mono-num text-xs sm:text-sm font-bold text-[#2563eb] shrink-0">√3/2 (0.866)</div>
+        </label>
+
+        <!-- Tangente -->
+        <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" id="chk_tan" checked class="w-4 h-4 rounded cursor-pointer accent-[#059669] shrink-0">
+            <span class="w-3 h-3 rounded-full bg-[#059669] shrink-0"></span>
+            <div class="truncate">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Tangente <span class="reason-formula-hint font-normal text-slate-500">(tg α)</span></div>
+              <div class="reason-desc text-[11px] text-slate-500">Corte en recta x = 1</div>
+            </div>
+          </div>
+          <div id="val_tan" class="reason-val font-mono-num text-xs sm:text-sm font-bold text-[#059669] shrink-0">√3/3 (0.577)</div>
+        </label>
+
+        <!-- Cotangente -->
+        <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" id="chk_cot" class="w-4 h-4 rounded cursor-pointer accent-[#7c3aed] shrink-0">
+            <span class="w-3 h-3 rounded-full bg-[#7c3aed] shrink-0"></span>
+            <div class="truncate">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Cotangente <span class="reason-formula-hint font-normal text-slate-500">(cotg α)</span></div>
+              <div class="reason-desc text-[11px] text-slate-500">Corte en recta y = 1</div>
+            </div>
+          </div>
+          <div id="val_cot" class="reason-val font-mono-num text-xs sm:text-sm font-bold text-[#7c3aed] shrink-0">√3 (1.732)</div>
+        </label>
+
+        <!-- Secante -->
+        <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" id="chk_sec" class="w-4 h-4 rounded cursor-pointer accent-[#ea580c] shrink-0">
+            <span class="w-3 h-3 rounded-full bg-[#ea580c] shrink-0"></span>
+            <div class="truncate">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Secante <span class="reason-formula-hint font-normal text-slate-500">(sec α)</span></div>
+              <div class="reason-desc text-[11px] text-slate-500">Corte tangente en eje X</div>
+            </div>
+          </div>
+          <div id="val_sec" class="reason-val font-mono-num text-xs sm:text-sm font-bold text-[#ea580c] shrink-0">2√3/3 (1.155)</div>
+        </label>
+
+        <!-- Cosecante -->
+        <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" id="chk_csc" class="w-4 h-4 rounded cursor-pointer accent-[#0891b2] shrink-0">
+            <span class="w-3 h-3 rounded-full bg-[#0891b2] shrink-0"></span>
+            <div class="truncate">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Cosecante <span class="reason-formula-hint font-normal text-slate-500">(cosec α)</span></div>
+              <div class="reason-desc text-[11px] text-slate-500">Corte tangente en eje Y</div>
+            </div>
+          </div>
+          <div id="val_csc" class="reason-val font-mono-num text-xs sm:text-sm font-bold text-[#0891b2] shrink-0">2 (2.000)</div>
+        </label>
+
+      </div>
+
+      <!-- Identidad fundamental en vivo -->
+      <div id="fundamentalIdentityBox" class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl">
+        <span>Relación fundamental:</span>
+        <span id="fundamentalIdentity" class="font-mono-num font-semibold text-slate-800">
+          sen²α + cos²α = 0.25 + 0.75 = 1
+        </span>
+      </div>
+    </section>
+
+    <!-- 3. CONTROL DE ÁNGULO Y BOTONES NOTABLES (7/12 abajo-izq en apaisado | 4/4 debajo en vertical) -->
+    <section id="angleControlPanel" class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-xs flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2">
+          <button id="playPauseBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer">
+            <span id="playIcon">▶</span>
+            <span id="playText">Animar</span>
+          </button>
+          <button id="stepMinusBtn" title="Restar 1°" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono-num text-xs font-bold transition cursor-pointer">
+            −1°
+          </button>
+          <button id="stepPlusBtn" title="Sumar 1°" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono-num text-xs font-bold transition cursor-pointer">
+            +1°
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="angleInput" class="text-xs font-medium text-slate-500">Valor exacto:</label>
+          <div class="relative flex items-center">
+            <input id="angleInput" type="number" min="0" max="360" step="0.5" value="30"
+              class="font-mono-num w-20 px-2.5 py-1 text-sm font-semibold text-right bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <span class="ml-1 text-sm font-semibold text-slate-600">°</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slider continuo -->
+      <div class="flex items-center gap-3">
+        <span class="font-mono-num text-xs text-slate-400 font-medium">0°</span>
+        <input id="angleSlider" type="range" min="0" max="360" step="0.5" value="30" class="flex-1" />
+        <span class="font-mono-num text-xs text-slate-400 font-medium">360°</span>
+      </div>
+
+      <!-- Botones rápidos de ángulos notables (9x2 o 18x1 en apaisado; 6x3 en vertical) -->
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+          Ángulos notables
+        </div>
+        <div id="notableAnglesContainer">
+          <!-- Generados dinámicamente desde JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. TRIÁNGULO DE REFERENCIA Y REDUCCIÓN AL 1ER CUADRANTE (5/12 abajo-der en apaisado | 4/4 debajo en vertical) -->
+    <section id="reductionPanel" class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide">
+            Reducción al 1er Cuadrante
+          </h2>
+          <p class="text-xs text-slate-500">Comparación con el ángulo agudo α₀</p>
+        </div>
+        <!-- Interruptor para dibujar el triángulo de referencia en el 1er cuadrante -->
+        <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-semibold cursor-pointer select-none hover:bg-amber-100 transition shrink-0">
+          <input type="checkbox" id="toggleRefTriangle" checked class="w-4 h-4 rounded accent-amber-600 cursor-pointer">
+          <span>Triángulo α₀</span>
+        </label>
+      </div>
+
+      <!-- Tarjeta dinámica de cuadrante y relación angular -->
+      <div class="bg-slate-50 rounded-xl border border-slate-200/90 p-3 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="quadrantBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+            1er Cuadrante (I)
+          </span>
+          <span id="refAngleDisplay" class="font-mono-num text-xs font-semibold text-slate-700">
+            Ángulo de referencia: α₀ = 30°
+          </span>
+        </div>
+
+        <!-- Fórmula de relación angular -->
+        <div class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2">
+          <span class="text-xs text-slate-500 font-medium">Relación:</span>
+          <span id="angleRelationFormula" class="font-mono-num text-xs sm:text-sm font-bold text-slate-900">
+            α = α₀ = 30°
+          </span>
+        </div>
+
+        <!-- Equivalencias de signos de sen, cos y tg -->
+        <div id="signEquivalences" class="grid grid-cols-3 gap-2 text-center">
+          <!-- Rellenado dinámicamente desde JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * Aplicación Educativa: Circunferencia Goniométrica Interactiva
+     * Diseñada para proyección en aula de Matemáticas (ESO / Bachillerato).
+     */
+
+    // =========================================================================
+    // 1. ESTADO DE LA APLICACIÓN Y CONSTANTES
+    // =========================================================================
+    const state = {
+      angleDeg: 30,           // Ángulo actual en grados [0, 360]
+      isDragging: false,      // Si el usuario está arrastrando el punto P
+      isPlaying: false,       // Si la animación automática está activa
+      lastFrameTime: 0,       // Para animación suave independiente de FPS
+      zoomScale: 1.0,         // Multiplicador de zoom
+      showLabels: true,       // Mostrar medidas sobre los segmentos
+      showRefTriangle: true,  // Mostrar triángulo de referencia en 1er cuadrante
+      showSinGraph: true,     // Mostrar gráfica sincronizada f(x) = sen(x) a la derecha
+      showCosGraph: true,     // Mostrar gráfica sincronizada f(x) = cos(x) abajo
+      visible: {
+        sin: true,
+        cos: true,
+        tan: true,
+        cot: false,
+        sec: false,
+        csc: false
+      }
+    };
+
+    // Paleta cromática de alto contraste pensada para fondo claro y pizarra digital
+    const COLORS = {
+      sin: '#e11d48',    // Carmesí
+      cos: '#2563eb',    // Azul cobalto
+      tan: '#059669',    // Verde esmeralda
+      cot: '#7c3aed',    // Violeta
+      sec: '#ea580c',    // Naranja intenso
+      csc: '#0891b2',    // Cian profundo
+      ref: '#d97706',    // Ámbar para el triángulo de referencia
+      axis: '#475569',   // Gris pizarra para ejes
+      circle: '#1e293b', // Azul noche para circunferencia
+      radius: '#0f172a'  // Radio OP
+    };
+    // Ángulos notables con valores exactos (18 ángulos para filas simétricas de 9x2 o 18x1)
+    const NOTABLE_ANGLES = [
+      { deg: 0,   radStr: '0',     sinEx: '0',      cosEx: '1',      tanEx: '0',     cotEx: null,    secEx: '1',      cscEx: null },
+      { deg: 30,  radStr: 'π/6',   sinEx: '1/2',    cosEx: '√3/2',   tanEx: '√3/3',  cotEx: '√3',    secEx: '2√3/3',  cscEx: '2' },
+      { deg: 45,  radStr: 'π/4',   sinEx: '√2/2',   cosEx: '√2/2',   tanEx: '1',     cotEx: '1',     secEx: '√2',     cscEx: '√2' },
+      { deg: 60,  radStr: 'π/3',   sinEx: '√3/2',   cosEx: '1/2',    tanEx: '√3',    cotEx: '√3/3',  secEx: '2',      cscEx: '2√3/3' },
+      { deg: 90,  radStr: 'π/2',   sinEx: '1',      cosEx: '0',      tanEx: null,    cotEx: '0',     secEx: null,     cscEx: '1' },
+      { deg: 120, radStr: '2π/3',  sinEx: '√3/2',   cosEx: '−1/2',   tanEx: '−√3',   cotEx: '−√3/3', secEx: '−2',     cscEx: '2√3/3' },
+      { deg: 135, radStr: '3π/4',  sinEx: '√2/2',   cosEx: '−√2/2',  tanEx: '−1',    cotEx: '−1',    secEx: '−√2',    cscEx: '√2' },
+      { deg: 150, radStr: '5π/6',  sinEx: '1/2',    cosEx: '−√3/2',  tanEx: '−√3/3', cotEx: '−√3',   secEx: '−2√3/3', cscEx: '2' },
+      { deg: 180, radStr: 'π',     sinEx: '0',      cosEx: '−1',     tanEx: '0',     cotEx: null,    secEx: '−1',     cscEx: null },
+      { deg: 210, radStr: '7π/6',  sinEx: '−1/2',   cosEx: '−√3/2',  tanEx: '√3/3',  cotEx: '√3',    secEx: '−2√3/3', cscEx: '−2' },
+      { deg: 225, radStr: '5π/4',  sinEx: '−√2/2',  cosEx: '−√2/2',  tanEx: '1',     cotEx: '1',     secEx: '−√2',    cscEx: '−√2' },
+      { deg: 240, radStr: '4π/3',  sinEx: '−√3/2',  cosEx: '−1/2',   tanEx: '√3',    cotEx: '√3/3',  secEx: '−2',     cscEx: '−2√3/3' },
+      { deg: 270, radStr: '3π/2',  sinEx: '−1',     cosEx: '0',      tanEx: null,    cotEx: '0',     secEx: null,     cscEx: '−1' },
+      { deg: 300, radStr: '5π/3',  sinEx: '−√3/2',  cosEx: '1/2',    tanEx: '−√3',   cotEx: '−√3/3', secEx: '2',      cscEx: '−2√3/3' },
+      { deg: 315, radStr: '7π/4',  sinEx: '−√2/2',  cosEx: '√2/2',   tanEx: '−1',    cotEx: '−1',    secEx: '√2',     cscEx: '−√2' },
+      { deg: 330, radStr: '11π/6', sinEx: '−1/2',   cosEx: '√3/2',   tanEx: '−√3/3', cotEx: '−√3',   secEx: '2√3/3',  cscEx: '−2' },
+      { deg: 345, radStr: '23π/12', sinEx: null,    cosEx: null,     tanEx: null,    cotEx: null,    secEx: null,     cscEx: null },
+      { deg: 360, radStr: '2π',    sinEx: '0',      cosEx: '1',      tanEx: '0',     cotEx: null,    secEx: '1',      cscEx: null }
+    ];
+
+    const EPSILON = 1e-4; // Tolerancia para detectar asíntotas (90°, 270°, 0°, 180°)
+
+    // =========================================================================
+    // 2. REFERENCIAS AL DOM
+    // =========================================================================
+    const canvas = document.getElementById('trigCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasWrapper = document.getElementById('canvasWrapper');
+
+    const angleSlider = document.getElementById('angleSlider');
+    const angleInput = document.getElementById('angleInput');
+    const headerAngleDeg = document.getElementById('headerAngleDeg');
+    const headerAngleRad = document.getElementById('headerAngleRad');
+
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+
+    const toggleLabels = document.getElementById('toggleLabels');
+    const toggleRefTriangle = document.getElementById('toggleRefTriangle');
+    const toggleSinGraph = document.getElementById('toggleSinGraph');
+    const toggleCosGraph = document.getElementById('toggleCosGraph');
+    const undefinedBanner = document.getElementById('undefinedBanner');
+    const undefinedBannerText = document.getElementById('undefinedBannerText');
+
+    // =========================================================================
+    // 3. FUNCIONES MATEMÁTICAS Y DE FORMATEO
+    // =========================================================================
+    function degToRad(deg) {
+      return (deg * Math.PI) / 180;
+    }
+
+    function radToDeg(rad) {
+      return (rad * 180) / Math.PI;
+    }
+
+    /** Formatea números evitando "-0.000" y usando el signo menos tipográfico "−" */
+    function formatNum(val, decimals = 3) {
+      if (val === null || !Number.isFinite(val)) return '—';
+      const cleaned = Math.abs(val) < 1e-9 ? 0 : val;
+      const str = cleaned.toFixed(decimals);
+      return str.replace('-', '−');
+    }
+
+    /** Devuelve la expresión en radianes exactos si es notable, o decimal si no lo es */
+    function formatRadians(deg) {
+      const notable = NOTABLE_ANGLES.find(item => Math.abs(item.deg - deg) < 0.05);
+      if (notable) {
+        return `${notable.radStr} rad`;
+      }
+      return `${degToRad(deg).toFixed(3)} rad`;
+    }
+
+    /** Calcula las 6 razones trigonométricas y comprueba si existen en R */
+    function computeTrigValues(deg) {
+      const rad = degToRad(deg);
+      const s = Math.sin(rad);
+      const c = Math.cos(rad);
+
+      const sinVal = Math.abs(s) < 1e-10 ? 0 : s;
+      const cosVal = Math.abs(c) < 1e-10 ? 0 : c;
+
+      const tanExists = Math.abs(cosVal) > EPSILON;
+      const secExists = Math.abs(cosVal) > EPSILON;
+      const cotExists = Math.abs(sinVal) > EPSILON;
+      const cscExists = Math.abs(sinVal) > EPSILON;
+
+      return {
+        sin: sinVal,
+        cos: cosVal,
+        tan: tanExists ? sinVal / cosVal : null,
+        cot: cotExists ? cosVal / sinVal : null,
+        sec: secExists ? 1 / cosVal : null,
+        csc: cscExists ? 1 / sinVal : null,
+        tanExists,
+        cotExists,
+        secExists,
+        cscExists
+      };
+    }
+
+    /** Calcula el cuadrante, ángulo de referencia α₀ y relación algebraica */
+    function getQuadrantInfo(deg) {
+      const d = ((deg % 360) + 360) % 360;
+      const fmtA0 = (val) => Number.isInteger(val) ? `${val}°` : `${val.toFixed(1)}°`;
+      const fmtD = (val) => Number.isInteger(val) ? `${val}°` : `${val.toFixed(1)}°`;
+
+      // Casos sobre los ejes coordenados
+      if (Math.abs(d) < 0.01 || Math.abs(deg - 360) < 0.01) {
+        return {
+          quadrant: 0,
+          badgeText: 'Semieje Positivo X (0° / 360°)',
+          badgeClass: 'bg-slate-200 text-slate-800',
+          alpha0: 0,
+          relationText: deg >= 359.99 ? 'α = 360° (vuelta completa)' : 'α = 0° (ángulo nulo)',
+          sinSign: 'sen(α) = 0',
+          cosSign: 'cos(α) = +1',
+          tanSign: 'tg(α) = 0'
+        };
+      }
+      if (Math.abs(d - 90) < 0.01) {
+        return {
+          quadrant: 0,
+          badgeText: 'Semieje Positivo Y (90°)',
+          badgeClass: 'bg-slate-200 text-slate-800',
+          alpha0: 90,
+          relationText: 'α = 90° (ángulo recto)',
+          sinSign: 'sen(90°) = +1',
+          cosSign: 'cos(90°) = 0',
+          tanSign: 'tg(90°) = —'
+        };
+      }
+      if (Math.abs(d - 180) < 0.01) {
+        return {
+          quadrant: 0,
+          badgeText: 'Semieje Negativo X (180°)',
+          badgeClass: 'bg-slate-200 text-slate-800',
+          alpha0: 0,
+          relationText: 'α = 180° (ángulo llano)',
+          sinSign: 'sen(180°) = 0',
+          cosSign: 'cos(180°) = −1',
+          tanSign: 'tg(180°) = 0'
+        };
+      }
+      if (Math.abs(d - 270) < 0.01) {
+        return {
+          quadrant: 0,
+          badgeText: 'Semieje Negativo Y (270°)',
+          badgeClass: 'bg-slate-200 text-slate-800',
+          alpha0: 90,
+          relationText: 'α = 270° (tres cuartos de vuelta)',
+          sinSign: 'sen(270°) = −1',
+          cosSign: 'cos(270°) = 0',
+          tanSign: 'tg(270°) = —'
+        };
+      }
+
+      // Cuadrante I: (0°, 90°)
+      if (d > 0 && d < 90) {
+        const a0 = d;
+        return {
+          quadrant: 1,
+          badgeText: '1er Cuadrante (I)',
+          badgeClass: 'bg-emerald-100 text-emerald-800',
+          alpha0: a0,
+          relationText: `α = α₀ = ${fmtA0(a0)}`,
+          sinSign: '+sen(α₀)',
+          cosSign: '+cos(α₀)',
+          tanSign: '+tg(α₀)'
+        };
+      }
+
+      // Cuadrante II: (90°, 180°) -> Suplementarios
+      if (d > 90 && d < 180) {
+        const a0 = +(180 - d).toFixed(2);
+        return {
+          quadrant: 2,
+          badgeText: '2º Cuadrante (II) · Suplementario',
+          badgeClass: 'bg-blue-100 text-blue-800',
+          alpha0: a0,
+          relationText: `α = 180° − ${fmtA0(a0)}  (o  90° + ${fmtD(+(d - 90).toFixed(2))})`,
+          sinSign: '+sen(α₀)',
+          cosSign: '−cos(α₀)',
+          tanSign: '−tg(α₀)'
+        };
+      }
+
+      // Cuadrante III: (180°, 270°) -> Difieren en 180°
+      if (d > 180 && d < 270) {
+        const a0 = +(d - 180).toFixed(2);
+        return {
+          quadrant: 3,
+          badgeText: '3er Cuadrante (III) · Difiere en 180°',
+          badgeClass: 'bg-purple-100 text-purple-800',
+          alpha0: a0,
+          relationText: `α = 180° + ${fmtA0(a0)}  (α₀ = α − 180° = ${fmtA0(a0)})`,
+          sinSign: '−sen(α₀)',
+          cosSign: '−cos(α₀)',
+          tanSign: '+tg(α₀)'
+        };
+      }
+
+      // Cuadrante IV: (270°, 360°) -> Opuestos / Explementarios
+      const a0 = +(360 - d).toFixed(2);
+      return {
+        quadrant: 4,
+        badgeText: '4º Cuadrante (IV) · Opuesto',
+        badgeClass: 'bg-rose-100 text-rose-800',
+        alpha0: a0,
+        relationText: `α = 360° − ${fmtA0(a0)}  (o  270° + ${fmtD(+(d - 270).toFixed(2))})`,
+        sinSign: '−sen(α₀)',
+        cosSign: '+cos(α₀)',
+        tanSign: '−tg(α₀)'
+      };
+    }
+
+    // =========================================================================
+    // 4. ACTUALIZACIÓN DE LA INTERFAZ DE USUARIO (DOM)
+    // =========================================================================
+    function updateUI() {
+      const deg = state.angleDeg;
+      const trig = computeTrigValues(deg);
+      const qInfo = getQuadrantInfo(deg);
+
+      // Cabecera e inputs
+      const degLabel = Number.isInteger(deg) ? `${deg}°` : `${deg.toFixed(1)}°`;
+      headerAngleDeg.textContent = degLabel;
+      headerAngleRad.textContent = formatRadians(deg);
+      angleSlider.value = deg;
+      if (document.activeElement !== angleInput) {
+        angleInput.value = deg;
+      }
+
+      // Resaltar botón de ángulo notable activo
+      document.querySelectorAll('.notable-btn').forEach(btn => {
+        const btnDeg = parseFloat(btn.dataset.deg);
+        if (Math.abs(btnDeg - deg) < 0.05) {
+          btn.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
+          btn.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-200');
+        } else {
+          btn.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
+          btn.classList.add('bg-slate-50', 'text-slate-700', 'border-slate-200');
+        }
+      });
+
+      // Valores de las 6 razones (muestra valor exacto entre paréntesis si es ángulo notable)
+      const notable = NOTABLE_ANGLES.find(item => Math.abs(item.deg - deg) < 0.05);
+
+      const formatReasonReadout = (exists, numVal, exactStr) => {
+        if (!exists) return '— (no existe)';
+        const dec = formatNum(numVal);
+        if (notable && exactStr && exactStr !== dec && exactStr !== String(Math.round(numVal))) {
+          return `${exactStr} (${dec})`;
+        }
+        return notable && exactStr ? `${exactStr} (${dec})` : dec;
+      };
+
+      document.getElementById('val_sin').textContent = formatReasonReadout(true, trig.sin, notable?.sinEx);
+      document.getElementById('val_cos').textContent = formatReasonReadout(true, trig.cos, notable?.cosEx);
+      document.getElementById('val_tan').textContent = formatReasonReadout(trig.tanExists, trig.tan, notable?.tanEx);
+      document.getElementById('val_cot').textContent = formatReasonReadout(trig.cotExists, trig.cot, notable?.cotEx);
+      document.getElementById('val_sec').textContent = formatReasonReadout(trig.secExists, trig.sec, notable?.secEx);
+      document.getElementById('val_csc').textContent = formatReasonReadout(trig.cscExists, trig.csc, notable?.cscEx);
+
+      // Identidad fundamental
+      const sin2 = trig.sin * trig.sin;
+      const cos2 = trig.cos * trig.cos;
+      document.getElementById('fundamentalIdentity').textContent =
+        `sen²α + cos²α = ${sin2.toFixed(2)} + ${cos2.toFixed(2)} = 1`;
+
+      // Panel de reducción al primer cuadrante
+      const badge = document.getElementById('quadrantBadge');
+      badge.textContent = qInfo.badgeText;
+      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${qInfo.badgeClass}`;
+
+      const a0Text = Number.isInteger(qInfo.alpha0) ? `${qInfo.alpha0}°` : `${qInfo.alpha0.toFixed(1)}°`;
+      document.getElementById('refAngleDisplay').textContent = `Ángulo agudo: α₀ = ${a0Text}`;
+      document.getElementById('angleRelationFormula').textContent = qInfo.relationText;
+
+      document.getElementById('signEquivalences').innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-semibold text-slate-400 uppercase">Seno</div>
+          <div class="font-mono-num text-xs font-bold text-[#e11d48]">${qInfo.sinSign}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-semibold text-slate-400 uppercase">Coseno</div>
+          <div class="font-mono-num text-xs font-bold text-[#2563eb]">${qInfo.cosSign}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-semibold text-slate-400 uppercase">Tangente</div>
+          <div class="font-mono-num text-xs font-bold text-[#059669]">${qInfo.tanSign}</div>
+        </div>
+      `;
+
+      // Aviso didáctico cuando alguna razón activa no existe en 90°, 270°, 0°, 180° o 360°
+      const missingReasons = [];
+      if (!trig.tanExists && state.visible.tan) missingReasons.push(`tg(${degLabel})`);
+      if (!trig.secExists && state.visible.sec) missingReasons.push(`sec(${degLabel})`);
+      if (!trig.cotExists && state.visible.cot) missingReasons.push(`cotg(${degLabel})`);
+      if (!trig.cscExists && state.visible.csc) missingReasons.push(`cosec(${degLabel})`);
+
+      if (missingReasons.length > 0) {
+        const zeroTrigger = !trig.tanExists ? `cos(${degLabel}) = 0` : `sen(${degLabel}) = 0`;
+        undefinedBannerText.innerHTML = `
+          <strong>${missingReasons.join(' y ')} no existe:</strong> al ser <strong>${zeroTrigger}</strong>, el denominador se anula y las rectas son paralelas (no se cortan).
+        `;
+        undefinedBanner.classList.remove('hidden');
+      } else {
+        undefinedBanner.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. MOTOR DE RENDERIZADO EN CANVAS (ALTA RESOLUCIÓN / RETINA)
+    // =========================================================================
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvasWrapper.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawScene();
+    }
+
+    /**
+     * Calcula la disposición geométrica adaptativa del lienzo:
+     * - Centro (cx, cy) y radio (scale) de la circunferencia goniométrica
+     * - Rectángulo de la gráfica f(x) = sen(x) a la derecha (alineada en Y con cy)
+     * - Rectángulo de la gráfica f(x) = cos(x) abajo (alineada en X con cx)
+     */
+    function getViewportTransform() {
+      const width = canvasWrapper.clientWidth;
+      const height = canvasWrapper.clientHeight;
+      const hasSin = state.showSinGraph;
+      const hasCos = state.showCosGraph;
+
+      let cx, cy, baseRadiusPx;
+
+      if (hasSin && hasCos) {
+        cx = Math.max(125, width * 0.27);
+        cy = Math.max(125, height * 0.34);
+        const maxR_left = cx - 26;
+        const maxR_top = cy - 26;
+        const maxR_right = (width - cx) * 0.33;
+        const maxR_bottom = (height - cy) * 0.34;
+        baseRadiusPx = Math.max(54, Math.min(maxR_left, maxR_top, maxR_right, maxR_bottom));
+      } else if (hasSin && !hasCos) {
+        cx = Math.max(130, width * 0.28);
+        cy = height * 0.5;
+        const maxR_left = cx - 28;
+        const maxR_vert = height * 0.34;
+        const maxR_right = (width - cx) * 0.32;
+        baseRadiusPx = Math.max(60, Math.min(maxR_left, maxR_vert, maxR_right));
+      } else if (!hasSin && hasCos) {
+        cx = width * 0.5;
+        cy = Math.max(125, height * 0.33);
+        const maxR_horiz = width * 0.34;
+        const maxR_top = cy - 26;
+        const maxR_bottom = (height - cy) * 0.33;
+        baseRadiusPx = Math.max(60, Math.min(maxR_horiz, maxR_top, maxR_bottom));
+      } else {
+        cx = width / 2;
+        cy = height / 2;
+        baseRadiusPx = Math.min(width, height) / 4.4;
+      }
+
+      const scale = baseRadiusPx * state.zoomScale;
+
+      // Geometría de la gráfica de Seno (a la derecha, eje X = ángulo [0..360], eje Y = sen(α) [-1..1])
+      const sinGap = Math.max(38, scale * 0.55);
+      const sinX0 = cx + scale + sinGap;
+      const sinWidth = Math.max(110, width - sinX0 - 24);
+      const sinGraph = {
+        x0: sinX0,
+        y0: cy,
+        w: sinWidth,
+        amp: scale
+      };
+
+      // Geometría de la gráfica de Coseno (abajo, eje X = cos(α) [-1..1], eje Y descendente = ángulo [0..360])
+      const cosGap = Math.max(38, scale * 0.52);
+      const cosY0 = cy + scale + cosGap;
+      const cosHeight = Math.max(95, height - cosY0 - 22);
+      const cosGraph = {
+        x0: cx,
+        y0: cosY0,
+        h: cosHeight,
+        amp: scale
+      };
+
+      return { width, height, cx, cy, scale, sinGraph, cosGraph };
+    }
+
+    function toCanvasX(mathX, vp) {
+      return vp.cx + mathX * vp.scale;
+    }
+
+    function toCanvasY(mathY, vp) {
+      return vp.cy - mathY * vp.scale;
+    }
+
+    /** Dibuja un segmento con estilo limpio y extremos redondeados */
+    function drawSegment(x1, y1, x2, y2, color, lineWidth = 3, dashed = false) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = 'round';
+      if (dashed) {
+        ctx.setLineDash([5, 5]);
+      }
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /** Dibuja una píldora legible con fondo blanco translúcido para medidas */
+    function drawPillLabel(text, x, y, color, align = 'center') {
+      if (!state.showLabels) return;
+      ctx.save();
+      ctx.font = '600 11.5px "JetBrains Mono", monospace';
+      const metrics = ctx.measureText(text);
+      const padX = 6;
+      const boxW = metrics.width + padX * 2;
+      const boxH = 20;
+
+      let drawX = x;
+      if (align === 'left') drawX = x + boxW / 2;
+      if (align === 'right') drawX = x - boxW / 2;
+
+      const rx = drawX - boxW / 2;
+      const ry = y - boxH / 2;
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.2;
+
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, drawX, y + 0.5);
+      ctx.restore();
+    }
+
+    /** Dibuja un punto circular con halo blanco */
+    function drawPoint(x, y, color, radius = 5) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /**
+     * Dibuja la gráfica sincronizada de f(x) = sen(x) a la derecha de la circunferencia.
+     * Proyecta horizontalmente la ordenada del punto P sobre la curva sinusoidal.
+     */
+    function drawSinWavePanel(vp, trig, px, py) {
+      const { x0, y0, w, amp } = vp.sinGraph;
+      if (w < 60) return;
+
+      const deg = state.angleDeg;
+      const ticks = [
+        { deg: 90,  degStr: '90°',  radStr: 'π/2' },
+        { deg: 180, degStr: '180°', radStr: 'π' },
+        { deg: 270, degStr: '270°', radStr: '3π/2' },
+        { deg: 360, degStr: '360°', radStr: '2π' }
+      ];
+
+      ctx.save();
+
+      // Fondo sutil del área de gráfica [-1, 1] x [0°, 360°]
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.75)';
+      ctx.fillRect(x0, y0 - amp, w, amp * 2);
+
+      // Líneas horizontales guía en y = +1 e y = -1
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      [-1, 1].forEach(val => {
+        const gy = y0 - val * amp;
+        ctx.beginPath();
+        ctx.moveTo(x0, gy);
+        ctx.lineTo(x0 + w, gy);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Líneas verticales guía en 90°, 180°, 270°, 360°
+      ticks.forEach(t => {
+        const tx = x0 + (t.deg / 360) * w;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tx, y0 - amp);
+        ctx.lineTo(tx, y0 + amp);
+        ctx.stroke();
+      });
+
+      // Eje vertical (valor de sen α) y eje horizontal (ángulo α)
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 - amp - 10);
+      ctx.lineTo(x0, y0 + amp + 10);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0 + w + 8, y0);
+      ctx.stroke();
+
+      // Marcas y etiquetas de 90°, 180°, 270°, 360° (en grados y radianes)
+      ctx.textAlign = 'center';
+      ticks.forEach(t => {
+        const tx = x0 + (t.deg / 360) * w;
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(tx, y0 - 3);
+        ctx.lineTo(tx, y0 + 3);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.fillText(t.degStr, tx, y0 + amp + 13);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.fillText(t.radStr, tx, y0 + amp + 24);
+      });
+
+      // Etiquetas +1 y -1 en el eje vertical de la gráfica
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillText('+1', x0 - 5, y0 - amp + 3);
+      ctx.fillText('−1', x0 - 5, y0 + amp + 3);
+
+      // Título de la función
+      ctx.textAlign = 'left';
+      ctx.fillStyle = COLORS.sin;
+      ctx.font = '700 12px "Inter", sans-serif';
+      ctx.fillText('f(α) = sen(α)', x0 + 4, y0 - amp - 10);
+
+      // 1) Curva completa tenue de 0° a 360°
+      ctx.strokeStyle = 'rgba(225, 29, 72, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const steps = 180;
+      for (let i = 0; i <= steps; i++) {
+        const d = (i / steps) * 360;
+        const sx = x0 + (d / 360) * w;
+        const sy = y0 - Math.sin(degToRad(d)) * amp;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+
+      // 2) Tramo recorrido desde 0° hasta α con trazo intenso
+      ctx.strokeStyle = COLORS.sin;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      const activeSteps = Math.max(1, Math.round((deg / 360) * steps));
+      for (let i = 0; i <= activeSteps; i++) {
+        const d = (i / activeSteps) * deg;
+        const sx = x0 + (d / 360) * w;
+        const sy = y0 - Math.sin(degToRad(d)) * amp;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+
+      // Coordenadas actuales sobre la onda senoidal
+      const curX = x0 + (deg / 360) * w;
+      const curY = y0 - trig.sin * amp;
+
+      // Línea guía horizontal discontinua desde P en la circunferencia hasta (curX, curY)
+      ctx.strokeStyle = 'rgba(225, 29, 72, 0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(curX, curY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Segmento vertical del valor sen(α) en la gráfica
+      drawSegment(curX, y0, curX, curY, COLORS.sin, 2.5);
+
+      // Punto móvil sobre la curva
+      drawPoint(curX, curY, COLORS.sin, 5.5);
+
+      // Etiqueta acompañando el avance del punto con el valor de sen(α)
+      const labelOffsetY = trig.sin >= 0 ? -16 : 16;
+      const degTxt = Number.isInteger(deg) ? `${deg}°` : `${deg.toFixed(1)}°`;
+      drawPillLabel(`sen(${degTxt})=${formatNum(trig.sin, 2)}`, curX, curY + labelOffsetY, COLORS.sin);
+
+      ctx.restore();
+    }
+
+    /**
+     * Dibuja la gráfica sincronizada de f(x) = cos(x) debajo de la circunferencia.
+     * Proyecta verticalmente la abscisa del punto P sobre la curva cosenoidal orientada hacia abajo.
+     */
+    function drawCosWavePanel(vp, trig, px, py) {
+      const { x0, y0, h, amp } = vp.cosGraph;
+      if (h < 55) return;
+
+      const deg = state.angleDeg;
+      const ticks = [
+        { deg: 90,  degStr: '90°',  radStr: 'π/2' },
+        { deg: 180, degStr: '180°', radStr: 'π' },
+        { deg: 270, degStr: '270°', radStr: '3π/2' },
+        { deg: 360, degStr: '360°', radStr: '2π' }
+      ];
+
+      ctx.save();
+
+      // Fondo sutil del área de gráfica [-1, 1] x [0°, 360°]
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.75)';
+      ctx.fillRect(x0 - amp, y0, amp * 2, h);
+
+      // Líneas verticales guía en x = -1 y x = +1
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      [-1, 1].forEach(val => {
+        const gx = x0 + val * amp;
+        ctx.beginPath();
+        ctx.moveTo(gx, y0);
+        ctx.lineTo(gx, y0 + h);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Líneas horizontales guía en 90°, 180°, 270°, 360°
+      ticks.forEach(t => {
+        const ty = y0 + (t.deg / 360) * h;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x0 - amp, ty);
+        ctx.lineTo(x0 + amp, ty);
+        ctx.stroke();
+      });
+
+      // Eje horizontal en 0° (valor de cos α) y eje vertical descendente en x = 0 (ángulo α)
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x0 - amp - 10, y0);
+      ctx.lineTo(x0 + amp + 10, y0);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0, y0 + h + 8);
+      ctx.stroke();
+
+      // Marcas y etiquetas de 90°, 180°, 270°, 360° (en grados y radianes)
+      ticks.forEach(t => {
+        const ty = y0 + (t.deg / 360) * h;
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x0 - 3, ty);
+        ctx.lineTo(x0 + 3, ty);
+        ctx.stroke();
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#334155';
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.fillText(`${t.degStr} (${t.radStr})`, x0 - amp - 6, ty + 3);
+      });
+
+      // Etiquetas -1 y +1 en el borde superior de la gráfica del coseno
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillText('−1', x0 - amp, y0 - 5);
+      ctx.fillText('+1', x0 + amp, y0 - 5);
+
+      // Título de la función
+      ctx.textAlign = 'left';
+      ctx.fillStyle = COLORS.cos;
+      ctx.font = '700 12px "Inter", sans-serif';
+      ctx.fillText('f(α) = cos(α)', x0 + amp + 8, y0 + 12);
+
+      // 1) Curva completa tenue de 0° a 360°
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const steps = 180;
+      for (let i = 0; i <= steps; i++) {
+        const d = (i / steps) * 360;
+        const cxGraph = x0 + Math.cos(degToRad(d)) * amp;
+        const cyGraph = y0 + (d / 360) * h;
+        if (i === 0) ctx.moveTo(cxGraph, cyGraph);
+        else ctx.lineTo(cxGraph, cyGraph);
+      }
+      ctx.stroke();
+
+      // 2) Tramo recorrido desde 0° hasta α con trazo intenso
+      ctx.strokeStyle = COLORS.cos;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      const activeSteps = Math.max(1, Math.round((deg / 360) * steps));
+      for (let i = 0; i <= activeSteps; i++) {
+        const d = (i / activeSteps) * deg;
+        const cxGraph = x0 + Math.cos(degToRad(d)) * amp;
+        const cyGraph = y0 + (d / 360) * h;
+        if (i === 0) ctx.moveTo(cxGraph, cyGraph);
+        else ctx.lineTo(cxGraph, cyGraph);
+      }
+      ctx.stroke();
+
+      // Coordenadas actuales sobre la onda cosenoidal
+      const curX = x0 + trig.cos * amp;
+      const curY = y0 + (deg / 360) * h;
+
+      // Línea guía vertical discontinua desde P en la circunferencia hasta (curX, curY)
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(curX, curY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Segmento horizontal del valor cos(α) en la gráfica
+      drawSegment(x0, curY, curX, curY, COLORS.cos, 2.5);
+
+      // Punto móvil sobre la curva
+      drawPoint(curX, curY, COLORS.cos, 5.5);
+
+      // Etiqueta acompañando el avance del punto con el valor de cos(α)
+      const align = trig.cos >= 0 ? 'left' : 'right';
+      const offsetX = trig.cos >= 0 ? 10 : -10;
+      const degTxt = Number.isInteger(deg) ? `${deg}°` : `${deg.toFixed(1)}°`;
+      drawPillLabel(`cos(${degTxt})=${formatNum(trig.cos, 2)}`, curX + offsetX, curY, COLORS.cos, align);
+
+      ctx.restore();
+    }
+
+    /** Función principal de dibujo */
+    function drawScene() {
+      const vp = getViewportTransform();
+      const { width, height, cx, cy, scale } = vp;
+      const deg = state.angleDeg;
+      const rad = degToRad(deg);
+      const trig = computeTrigValues(deg);
+      const qInfo = getQuadrantInfo(deg);
+
+      // Limpiar lienzo
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Cuadrícula de fondo suave centrada en el origen de la circunferencia
+      const startGridX = Math.floor(-cx / (scale * 0.5)) * 0.5;
+      const endGridX = Math.ceil((width - cx) / (scale * 0.5)) * 0.5;
+      const startGridY = Math.floor(-(height - cy) / (scale * 0.5)) * 0.5;
+      const endGridY = Math.ceil(cy / (scale * 0.5)) * 0.5;
+
+      ctx.save();
+      ctx.lineWidth = 1;
+      for (let u = startGridX; u <= endGridX; u += 0.5) {
+        const pxGrid = toCanvasX(u, vp);
+        ctx.strokeStyle = Number.isInteger(u) ? '#e2e8f0' : '#f1f5f9';
+        ctx.beginPath();
+        ctx.moveTo(pxGrid, 0);
+        ctx.lineTo(pxGrid, height);
+        ctx.stroke();
+      }
+      for (let v = startGridY; v <= endGridY; v += 0.5) {
+        const pyGrid = toCanvasY(v, vp);
+        ctx.strokeStyle = Number.isInteger(v) ? '#e2e8f0' : '#f1f5f9';
+        ctx.beginPath();
+        ctx.moveTo(0, pyGrid);
+        ctx.lineTo(width, pyGrid);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Rectas guía de tangente (x = 1) y cotangente (y = 1)
+      if (state.visible.tan) {
+        drawSegment(toCanvasX(1, vp), Math.max(0, cy - scale * 2.2), toCanvasX(1, vp), Math.min(height, cy + scale * 2.2), '#cbd5e1', 1.2, true);
+      }
+      if (state.visible.cot) {
+        drawSegment(Math.max(0, cx - scale * 2.2), toCanvasY(1, vp), Math.min(width, cx + scale * 2.2), toCanvasY(1, vp), '#cbd5e1', 1.2, true);
+      }
+
+      // 3. Ejes cartesianos X e Y de la circunferencia
+      const axisExtend = scale * 1.38;
+      const xMinAxis = Math.max(10, cx - axisExtend);
+      const xMaxAxis = state.showSinGraph ? Math.min(vp.sinGraph.x0 - 16, cx + axisExtend) : Math.min(width - 10, cx + axisExtend);
+      const yMinAxis = Math.max(10, cy - axisExtend);
+      const yMaxAxis = state.showCosGraph ? Math.min(vp.cosGraph.y0 - 16, cy + axisExtend) : Math.min(height - 10, cy + axisExtend);
+
+      ctx.save();
+      ctx.strokeStyle = COLORS.axis;
+      ctx.lineWidth = 1.6;
+      // Eje X
+      ctx.beginPath();
+      ctx.moveTo(xMinAxis, cy);
+      ctx.lineTo(xMaxAxis, cy);
+      ctx.stroke();
+      // Eje Y
+      ctx.beginPath();
+      ctx.moveTo(cx, yMinAxis);
+      ctx.lineTo(cx, yMaxAxis);
+      ctx.stroke();
+
+      // Flechas de los ejes
+      ctx.fillStyle = COLORS.axis;
+      ctx.beginPath();
+      ctx.moveTo(xMaxAxis, cy);
+      ctx.lineTo(xMaxAxis - 7, cy - 3.5);
+      ctx.lineTo(xMaxAxis - 7, cy + 3.5);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cx, yMinAxis);
+      ctx.lineTo(cx - 3.5, yMinAxis + 7);
+      ctx.lineTo(cx + 3.5, yMinAxis + 7);
+      ctx.fill();
+
+      // Etiquetas de los ejes y marcas en -1 y 1
+      ctx.font = '600 11px "Inter", sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.fillText('X', xMaxAxis - 10, cy - 8);
+      ctx.fillText('Y', cx + 8, yMinAxis + 10);
+
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('1', toCanvasX(1, vp) + 3, cy + 12);
+      ctx.fillText('−1', toCanvasX(-1, vp) - 16, cy + 12);
+      ctx.fillText('1', cx - 12, toCanvasY(1, vp) - 4);
+      ctx.fillText('−1', cx - 18, toCanvasY(-1, vp) + 11);
+      ctx.restore();
+
+      // 4. Circunferencia goniométrica (R = 1)
+      ctx.save();
+      ctx.strokeStyle = COLORS.circle;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Coordenadas del punto P en la circunferencia
+      const px = toCanvasX(trig.cos, vp);
+      const py = toCanvasY(trig.sin, vp);
+
+      // 4b. Gráficas sincronizadas de Seno (derecha) y Coseno (abajo)
+      if (state.showSinGraph) {
+        drawSinWavePanel(vp, trig, px, py);
+      }
+      if (state.showCosGraph) {
+        drawCosWavePanel(vp, trig, px, py);
+      }
+
+      // 5. Triángulo de referencia en el 1er cuadrante (si está activo)
+      if (state.showRefTriangle && qInfo.alpha0 > 0 && qInfo.alpha0 < 90) {
+        const refRad = degToRad(qInfo.alpha0);
+        const rx = Math.cos(refRad);
+        const ry = Math.sin(refRad);
+        const pRefX = toCanvasX(rx, vp);
+        const pRefY = toCanvasY(ry, vp);
+        const baseRefX = toCanvasX(rx, vp);
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.11)';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(baseRefX, cy);
+        ctx.lineTo(pRefX, pRefY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = COLORS.ref;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+
+        // Líneas discontinuas de simetría entre P y P₀
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(pRefX, pRefY);
+        ctx.stroke();
+
+        // Arco del ángulo agudo α₀
+        ctx.setLineDash([]);
+        ctx.strokeStyle = COLORS.ref;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(30, scale * 0.30), 0, -refRad, true);
+        ctx.stroke();
+
+        drawPoint(pRefX, pRefY, COLORS.ref, 4);
+
+        const midRefRad = refRad / 2;
+        const labelR = Math.min(44, scale * 0.44);
+        ctx.fillStyle = '#b45309';
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.fillText(
+          `α₀=${qInfo.alpha0}°`,
+          cx + Math.cos(midRefRad) * labelR,
+          cy - Math.sin(midRefRad) * labelR
+        );
+        ctx.restore();
+      }
+
+      // 6. Arco del ángulo α desde el semieje positivo X hasta OP
+      if (deg > 0) {
+        ctx.save();
+        const arcRadius = Math.min(25, scale * 0.24);
+        ctx.fillStyle = 'rgba(79, 70, 229, 0.12)';
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, arcRadius, 0, -rad, true);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, arcRadius, 0, -rad, true);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 7. Líneas auxiliares de prolongación (para tangente, cotangente, secante y cosecante)
+      if (state.visible.tan && trig.tanExists && Math.abs(trig.tan) < 35) {
+        const tanEndX = toCanvasX(1, vp);
+        const tanEndY = toCanvasY(trig.tan, vp);
+        drawSegment(cx, cy, tanEndX, tanEndY, '#94a3b8', 1.3, true);
+      }
+
+      if (state.visible.cot && trig.cotExists && Math.abs(trig.cot) < 35) {
+        const cotEndX = toCanvasX(trig.cot, vp);
+        const cotEndY = toCanvasY(1, vp);
+        drawSegment(cx, cy, cotEndX, cotEndY, '#94a3b8', 1.3, true);
+      }
+
+      // Recta tangente geométrica a la circunferencia en el punto P (para secante y cosecante)
+      if ((state.visible.sec && trig.secExists && Math.abs(trig.sec) < 35) ||
+          (state.visible.csc && trig.cscExists && Math.abs(trig.csc) < 35)) {
+        const secX = trig.secExists ? toCanvasX(trig.sec, vp) : px;
+        const cscY = trig.cscExists ? toCanvasY(trig.csc, vp) : py;
+
+        if (trig.secExists && trig.cscExists && Math.abs(trig.sec) < 35 && Math.abs(trig.csc) < 35) {
+          drawSegment(secX, cy, cx, cscY, '#94a3b8', 1.3, true);
+        } else if (trig.secExists && Math.abs(trig.sec) < 35) {
+          drawSegment(px, py, secX, cy, '#94a3b8', 1.3, true);
+        } else if (trig.cscExists && Math.abs(trig.csc) < 35) {
+          drawSegment(px, py, cx, cscY, '#94a3b8', 1.3, true);
+        }
+      }
+
+      // 8. Radio OP (hipotenusa = 1)
+      drawSegment(cx, cy, px, py, COLORS.radius, 2.5);
+
+      // 9. SEGMENTOS DE LAS 6 RAZONES TRIGONOMÉTRICAS
+      // A) COSENO: en el eje X desde (0,0) hasta (cos α, 0)
+      if (state.visible.cos) {
+        drawSegment(cx, cy, px, cy, COLORS.cos, 4);
+        if (Math.abs(trig.cos) > 0.08) {
+          const offsetY = trig.sin >= 0 ? 16 : -16;
+          drawPillLabel(`cos=${formatNum(trig.cos, 2)}`, (cx + px) / 2, cy + offsetY, COLORS.cos);
+        }
+      }
+
+      // B) SENO: segmento vertical desde (cos α, 0) hasta P(cos α, sen α)
+      if (state.visible.sin) {
+        drawSegment(px, cy, px, py, COLORS.sin, 4);
+        if (Math.abs(trig.sin) > 0.08) {
+          const align = trig.cos >= 0 ? 'left' : 'right';
+          const offsetX = trig.cos >= 0 ? 10 : -10;
+          drawPillLabel(`sen=${formatNum(trig.sin, 2)}`, px + offsetX, (cy + py) / 2, COLORS.sin, align);
+        }
+      }
+
+      // C) TANGENTE: en la recta x = 1 desde (1, 0) hasta (1, tg α)
+      if (state.visible.tan && trig.tanExists && Math.abs(trig.tan) < 35) {
+        const tx = toCanvasX(1, vp);
+        const ty = toCanvasY(trig.tan, vp);
+        drawSegment(tx, cy, tx, ty, COLORS.tan, 4);
+        drawPoint(tx, ty, COLORS.tan, 4);
+        if (Math.abs(trig.tan) > 0.08) {
+          drawPillLabel(`tg=${formatNum(trig.tan, 2)}`, tx + 10, (cy + ty) / 2, COLORS.tan, 'left');
+        }
+      }
+
+      // D) COTANGENTE: en la recta y = 1 desde (0, 1) hasta (cotg α, 1)
+      if (state.visible.cot && trig.cotExists && Math.abs(trig.cot) < 35) {
+        const cotX = toCanvasX(trig.cot, vp);
+        const cotY = toCanvasY(1, vp);
+        drawSegment(cx, cotY, cotX, cotY, COLORS.cot, 4);
+        drawPoint(cotX, cotY, COLORS.cot, 4);
+        if (Math.abs(trig.cot) > 0.08) {
+          drawPillLabel(`cotg=${formatNum(trig.cot, 2)}`, (cx + cotX) / 2, cotY - 16, COLORS.cot);
+        }
+      }
+
+      // E) SECANTE: sobre el eje X desde (0, 0) hasta (sec α, 0)
+      if (state.visible.sec && trig.secExists && Math.abs(trig.sec) < 35) {
+        const secX = toCanvasX(trig.sec, vp);
+        const secOffset = trig.sin >= 0 ? 3.5 : -3.5;
+        drawSegment(cx, cy + secOffset, secX, cy + secOffset, COLORS.sec, 3.5);
+        drawPoint(secX, cy, COLORS.sec, 4);
+        const labelY = trig.sin >= 0 ? cy + 36 : cy - 36;
+        drawPillLabel(`sec=${formatNum(trig.sec, 2)}`, (cx + secX) / 2, labelY, COLORS.sec);
+      }
+
+      // F) COSECANTE: sobre el eje Y desde (0, 0) hasta (0, cosec α)
+      if (state.visible.csc && trig.cscExists && Math.abs(trig.csc) < 35) {
+        const cscY = toCanvasY(trig.csc, vp);
+        const cscOffset = trig.cos >= 0 ? -3.5 : 3.5;
+        drawSegment(cx + cscOffset, cy, cx + cscOffset, cscY, COLORS.csc, 3.5);
+        drawPoint(cx, cscY, COLORS.csc, 4);
+        const align = trig.cos >= 0 ? 'right' : 'left';
+        const labelX = trig.cos >= 0 ? cx - 12 : cx + 12;
+        drawPillLabel(`cosec=${formatNum(trig.csc, 2)}`, labelX, (cy + cscY) / 2, COLORS.csc, align);
+      }
+
+      // 10. Punto origen O y Punto interactivo P sobre la circunferencia
+      drawPoint(cx, cy, '#334155', 4);
+
+      // Halo exterior de agarre para P
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.beginPath();
+      ctx.arc(px, py, state.isDragging ? 15 : 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      drawPoint(px, py, '#0f172a', 6.5);
+
+      // Etiqueta del punto P
+      ctx.save();
+      ctx.font = '700 13px "Inter", sans-serif';
+      ctx.fillStyle = '#0f172a';
+      const pLabelX = px + Math.cos(rad) * 18;
+      const pLabelY = py - Math.sin(rad) * 18;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('P', pLabelX, pLabelY);
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 6. CONTROL DE ÁNGULOS, INTERACCIÓN RATÓN/TÁCTIL Y ANIMACIÓN
+    // =========================================================================
+    function setAngle(newDeg, snapToNotable = false) {
+      let d = ((newDeg % 360) + 360) % 360;
+      if (newDeg >= 360) d = 360;
+      if (newDeg <= 0) d = 0;
+
+      // Imán magnético suave hacia ángulos notables al arrastrar con ratón/dedo
+      if (snapToNotable) {
+        for (const item of NOTABLE_ANGLES) {
+          if (Math.abs(d - item.deg) < 1.8) {
+            d = item.deg;
+            break;
+          }
+        }
+      }
+
+      state.angleDeg = Math.round(d * 10) / 10;
+      updateUI();
+      drawScene();
+    }
+
+    /** Convierte coordenadas de puntero (ratón/touch) a ángulo en grados */
+    function updateAngleFromPointer(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const vp = getViewportTransform();
+      const x = clientX - rect.left - vp.cx;
+      const y = vp.cy - (clientY - rect.top); // Eje Y invertido en canvas
+
+      let rad = Math.atan2(y, x);
+      if (rad < 0) rad += Math.PI * 2;
+      const deg = radToDeg(rad);
+      setAngle(deg, true);
+    }
+
+    // Eventos de puntero unificados (ratón + pantalla táctil + pizarra digital)
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.isPlaying) togglePlayPause();
+      state.isDragging = true;
+      canvas.setPointerCapture(e.pointerId);
+      updateAngleFromPointer(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.isDragging) return;
+      updateAngleFromPointer(e.clientX, e.clientY);
+    });
+
+    const endDrag = (e) => {
+      if (state.isDragging) {
+        state.isDragging = false;
+        drawScene();
+      }
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    // Bucle de animación automática
+    function animationLoop(timestamp) {
+      if (!state.isPlaying) return;
+      if (!state.lastFrameTime) state.lastFrameTime = timestamp;
+      const dt = (timestamp - state.lastFrameTime) / 1000; // segundos
+      state.lastFrameTime = timestamp;
+
+      // Velocidad didáctica: 28 grados por segundo
+      let nextDeg = state.angleDeg + 28 * dt;
+      if (nextDeg >= 360) nextDeg -= 360;
+      state.angleDeg = Math.round(nextDeg * 10) / 10;
+
+      updateUI();
+      drawScene();
+      requestAnimationFrame(animationLoop);
+    }
+
+    function togglePlayPause() {
+      state.isPlaying = !state.isPlaying;
+      if (state.isPlaying) {
+        state.lastFrameTime = 0;
+        playIcon.textContent = '⏸';
+        playText.textContent = 'Pausar';
+        playPauseBtn.classList.replace('bg-slate-900', 'bg-indigo-600');
+        playPauseBtn.classList.replace('hover:bg-slate-800', 'hover:bg-indigo-700');
+        requestAnimationFrame(animationLoop);
+      } else {
+        playIcon.textContent = '▶';
+        playText.textContent = 'Animar';
+        playPauseBtn.classList.replace('bg-indigo-600', 'bg-slate-900');
+        playPauseBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-slate-800');
+      }
+    }
+
+    // =========================================================================
+    // 7. INICIALIZACIÓN DE CONTROLES Y EVENT LISTENERS
+    // =========================================================================
+    function initControls() {
+      // Generar botones de ángulos notables con distribución simétrica por filas
+      const container = document.getElementById('notableAnglesContainer');
+      NOTABLE_ANGLES.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.deg = item.deg;
+        btn.textContent = `${item.deg}°`;
+        btn.title = `${item.deg}° (${item.radStr} rad)`;
+        btn.className = 'notable-btn font-mono-num w-full py-1 px-1 text-center text-[11px] sm:text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+        btn.addEventListener('click', () => {
+          if (state.isPlaying) togglePlayPause();
+          setAngle(item.deg, false);
+        });
+        container.appendChild(btn);
+      });
+
+      // Slider e input numérico
+      angleSlider.addEventListener('input', (e) => {
+        if (state.isPlaying) togglePlayPause();
+        setAngle(parseFloat(e.target.value), false);
+      });
+
+      angleInput.addEventListener('change', (e) => {
+        if (state.isPlaying) togglePlayPause();
+        const val = parseFloat(e.target.value);
+        if (!Number.isNaN(val)) {
+          setAngle(Math.min(360, Math.max(0, val)), false);
+        } else {
+          updateUI();
+        }
+      });
+
+      // Botones Play/Pausa y paso fino ±1°
+      playPauseBtn.addEventListener('click', togglePlayPause);
+
+      document.getElementById('stepMinusBtn').addEventListener('click', () => {
+        if (state.isPlaying) togglePlayPause();
+        setAngle(state.angleDeg - 1, false);
+      });
+
+      document.getElementById('stepPlusBtn').addEventListener('click', () => {
+        if (state.isPlaying) togglePlayPause();
+        setAngle(state.angleDeg + 1, false);
+      });
+
+      // Checkboxes de visibilidad de las 6 razones
+      const reasonKeys = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc'];
+      reasonKeys.forEach(key => {
+        const chk = document.getElementById(`chk_${key}`);
+        chk.addEventListener('change', (e) => {
+          state.visible[key] = e.target.checked;
+          updateUI();
+          drawScene();
+        });
+      });
+
+      // Botones de selección rápida (Básicas / Todas / Ninguna)
+      const applyVisibilityPreset = (presetObj) => {
+        reasonKeys.forEach(key => {
+          state.visible[key] = presetObj[key];
+          document.getElementById(`chk_${key}`).checked = presetObj[key];
+        });
+        updateUI();
+        drawScene();
+      };
+
+      document.getElementById('presetBasicBtn').addEventListener('click', () => {
+        applyVisibilityPreset({ sin: true, cos: true, tan: true, cot: false, sec: false, csc: false });
+      });
+
+      document.getElementById('presetAllBtn').addEventListener('click', () => {
+        applyVisibilityPreset({ sin: true, cos: true, tan: true, cot: true, sec: true, csc: true });
+      });
+
+      document.getElementById('presetNoneBtn').addEventListener('click', () => {
+        applyVisibilityPreset({ sin: false, cos: false, tan: false, cot: false, sec: false, csc: false });
+      });
+
+      // Interruptores de etiquetas, triángulo de referencia y gráficas sincronizadas
+      toggleLabels.addEventListener('change', (e) => {
+        state.showLabels = e.target.checked;
+        drawScene();
+      });
+
+      toggleRefTriangle.addEventListener('change', (e) => {
+        state.showRefTriangle = e.target.checked;
+        drawScene();
+      });
+
+      toggleSinGraph.addEventListener('change', (e) => {
+        state.showSinGraph = e.target.checked;
+        drawScene();
+      });
+
+      toggleCosGraph.addEventListener('change', (e) => {
+        state.showCosGraph = e.target.checked;
+        drawScene();
+      });
+
+      // Controles de Zoom
+      const updateZoom = (newZoom) => {
+        state.zoomScale = Math.min(2.2, Math.max(0.5, newZoom));
+        document.getElementById('zoomLevelText').textContent = `${Math.round(state.zoomScale * 100)}%`;
+        drawScene();
+      };
+
+      document.getElementById('zoomInBtn').addEventListener('click', () => updateZoom(state.zoomScale + 0.15));
+      document.getElementById('zoomOutBtn').addEventListener('click', () => updateZoom(state.zoomScale - 0.15));
+      document.getElementById('zoomResetBtn').addEventListener('click', () => updateZoom(1.0));
+      // Redimensionamiento responsivo (orientación apaisada/vertical y cambio de ventana)
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 80));
+    }
+
+    // Arrancar aplicación al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      initControls();
+      updateUI();
+      resizeCanvas();
+    });
+  </script>
+</body>
+</html>
