@@ -47,6 +47,11 @@
       touch-action: none; /* Evita scroll al arrastrar el punto P en pantallas táctiles */
     }
 
+    /* Evita que las pistas de CSS Grid encojan más allá del contenido */
+    #mainLayout > * {
+      min-width: 0;
+    }
+
     /* =========================================================================
        ADAPTACIÓN RESPONSIVA POR ORIENTACIÓN (APAISADA vs VERTICAL)
        ========================================================================= */
@@ -88,20 +93,21 @@
     @media (orientation: portrait) {
       #mainLayout {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 0.75rem;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+        gap: 0.5rem;
       }
       /* 3/4 de ancho para la gráfica a la izquierda */
       #canvasPanel {
-        grid-column: span 3 / span 3;
+        grid-column: 1 / 2;
         order: 1;
-        min-height: 400px;
+        min-height: 410px;
       }
       /* 1/4 de ancho a la derecha para marcar/desmarcar las razones junto al canvas */
       #reasonsPanel {
-        grid-column: span 1 / span 1;
+        grid-column: 2 / 3;
         order: 2;
-        padding: 0.65rem;
+        padding: 0.45rem;
+        overflow: hidden;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -116,25 +122,38 @@
       #reasonsPanel .reason-list {
         display: flex;
         flex-direction: column;
-        gap: 0.4rem;
+        gap: 0.35rem;
       }
       #reasonsPanel .reason-item {
         flex-direction: column;
         align-items: flex-start;
-        padding: 0.45rem 0.5rem;
+        padding: 0.35rem 0.4rem;
         gap: 0.15rem;
+        min-width: 0;
+        overflow: hidden;
+      }
+      #reasonsPanel .reason-name {
+        font-size: clamp(0.66rem, 2.3vw, 0.78rem);
+        line-height: 1.15;
+        white-space: normal;
+        word-break: break-word;
       }
       #reasonsPanel .reason-val {
-        font-size: 0.72rem;
-        padding-left: 1.35rem;
+        font-size: clamp(0.62rem, 2.15vw, 0.75rem);
+        line-height: 1.15;
+        padding-left: 0;
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        max-width: 100%;
       }
       /* Debajo a ancho completo: controles de ángulo y reducción al 1er cuadrante */
       #angleControlPanel {
-        grid-column: span 4 / span 4;
+        grid-column: 1 / -1;
         order: 3;
       }
       #reductionPanel {
-        grid-column: span 4 / span 4;
+        grid-column: 1 / -1;
         order: 4;
       }
       #notableAnglesContainer {
@@ -145,48 +164,21 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#f8fafc] text-slate-900">
+<body class="min-h-screen w-full flex flex-col bg-[#f8fafc] text-slate-900 overflow-x-hidden">
 
   <!-- Cabecera compacta para aula -->
-  <header class="bg-white border-b border-slate-200 px-4 py-3 sm:px-6 shadow-xs">
-    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+  <header class="bg-white border-b border-slate-200 px-3 py-3 sm:px-6 shadow-xs w-full">
+    <div class="w-full flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-xs">
-          α
-        </div>
-        <div>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">
-            Circunferencia Goniométrica <span class="text-slate-400 font-normal">(R = 1)</span>
-          </h1>
-          <p class="text-xs text-slate-500 hidden sm:block">
-            Visualización geométrica de razones trigonométricas y reducción al primer cuadrante
-          </p>
-        </div>
-      </div>
-
-      <!-- Indicador rápido del ángulo actual en cabecera -->
-      <div class="flex items-center gap-2 sm:gap-4 bg-slate-100 px-3.5 py-1.5 rounded-xl border border-slate-200">
-        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Ángulo α</div>
-        <div id="headerAngleDeg" class="font-mono-num text-base sm:text-lg font-bold text-slate-900">30°</div>
-        <span class="text-slate-300">|</span>
+        <span class="text-xs sm:text-sm font-bold text-slate-900">Ángulo α:</span>
+        <span id="headerAngleDeg" class="font-mono-num text-sm sm:text-base font-bold text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-lg">30°</span>
         <div id="headerAngleRad" class="font-mono-num text-sm sm:text-base font-semibold text-indigo-700">π/6 rad</div>
       </div>
     </div>
   </header>
 
-  <!-- Contenido principal: Canvas a la izquierda + Controles y Panel Didáctico a la derecha -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-
-    <!-- COLUMNA IZQUIERDA (7 cols en desktop): Lienzo Interactivo + Barra de Ángulos -->
-    <section class="lg:col-span-7 flex flex-col gap-4">
-      
-      <!-- Contenedor del Canvas con controles flotantes de Zoom, Medidas y Gráficas -->
-      <div class="relative bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex-1 min-h-[420px] sm:min-h-[540px] flex flex-col">
-        
-        <!-- Barra superior dentro de la tarjeta del lienzo -->
-        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50/95 border-b border-slate-200/80 z-10">
-  <!-- Contenido principal: Adaptativo según orientación (Apaisada / Vertical) -->
-  <main id="mainLayout" class="flex-1 max-w-[1680px] w-full mx-auto p-2.5 sm:p-4">
+  <!-- Contenido principal: Adaptativo según orientación (Apaisada / Vertical) y ancho completo en PC -->
+  <main id="mainLayout" class="flex-1 w-full p-2.5 sm:p-5">
 
     <!-- 1. LIENZO INTERACTIVO (7/12 en apaisado | 3/4 izquierda en vertical) -->
     <section id="canvasPanel" class="relative bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden min-h-[390px] sm:min-h-[490px] flex flex-col">
@@ -248,7 +240,7 @@
     </section>
 
     <!-- 2. PANEL DE LAS 6 RAZONES TRIGONOMÉTRICAS (5/12 derecha en apaisado | 1/4 derecha en vertical) -->
-    <section id="reasonsPanel" class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-xs">
+    <section id="reasonsPanel" class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-xs min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2.5 mb-2.5 border-b border-slate-100">
         <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide">
           Razones
@@ -271,11 +263,11 @@
         
         <!-- Seno -->
         <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
-          <div class="flex items-center gap-2 min-w-0">
-            <input type="checkbox" id="chk_sin" checked class="w-4 h-4 rounded cursor-pointer accent-[#e11d48] shrink-0">
-            <span class="w-3 h-3 rounded-full bg-[#e11d48] shrink-0"></span>
-            <div class="truncate">
-              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Seno <span class="reason-formula-hint font-normal text-slate-500">(sen α)</span></div>
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <input type="checkbox" id="chk_sin" checked class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded cursor-pointer accent-[#e11d48] shrink-0">
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#e11d48] shrink-0"></span>
+            <div class="min-w-0">
+              <div class="reason-name text-xs sm:text-sm font-bold text-slate-900 truncate">Seno <span class="reason-formula-hint font-normal text-slate-500">(sen α)</span></div>
               <div class="reason-desc text-[11px] text-slate-500">Ordenada de P</div>
             </div>
           </div>
@@ -284,11 +276,11 @@
 
         <!-- Coseno -->
         <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
-          <div class="flex items-center gap-2 min-w-0">
-            <input type="checkbox" id="chk_cos" checked class="w-4 h-4 rounded cursor-pointer accent-[#2563eb] shrink-0">
-            <span class="w-3 h-3 rounded-full bg-[#2563eb] shrink-0"></span>
-            <div class="truncate">
-              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Coseno <span class="reason-formula-hint font-normal text-slate-500">(cos α)</span></div>
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <input type="checkbox" id="chk_cos" checked class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded cursor-pointer accent-[#2563eb] shrink-0">
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#2563eb] shrink-0"></span>
+            <div class="min-w-0">
+              <div class="reason-name text-xs sm:text-sm font-bold text-slate-900 truncate">Coseno <span class="reason-formula-hint font-normal text-slate-500">(cos α)</span></div>
               <div class="reason-desc text-[11px] text-slate-500">Abscisa de P</div>
             </div>
           </div>
@@ -297,11 +289,11 @@
 
         <!-- Tangente -->
         <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
-          <div class="flex items-center gap-2 min-w-0">
-            <input type="checkbox" id="chk_tan" checked class="w-4 h-4 rounded cursor-pointer accent-[#059669] shrink-0">
-            <span class="w-3 h-3 rounded-full bg-[#059669] shrink-0"></span>
-            <div class="truncate">
-              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Tangente <span class="reason-formula-hint font-normal text-slate-500">(tg α)</span></div>
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <input type="checkbox" id="chk_tan" checked class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded cursor-pointer accent-[#059669] shrink-0">
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#059669] shrink-0"></span>
+            <div class="min-w-0">
+              <div class="reason-name text-xs sm:text-sm font-bold text-slate-900 truncate">Tangente <span class="reason-formula-hint font-normal text-slate-500">(tg α)</span></div>
               <div class="reason-desc text-[11px] text-slate-500">Corte en recta x = 1</div>
             </div>
           </div>
@@ -310,11 +302,11 @@
 
         <!-- Cotangente -->
         <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
-          <div class="flex items-center gap-2 min-w-0">
-            <input type="checkbox" id="chk_cot" class="w-4 h-4 rounded cursor-pointer accent-[#7c3aed] shrink-0">
-            <span class="w-3 h-3 rounded-full bg-[#7c3aed] shrink-0"></span>
-            <div class="truncate">
-              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Cotangente <span class="reason-formula-hint font-normal text-slate-500">(cotg α)</span></div>
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <input type="checkbox" id="chk_cot" class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded cursor-pointer accent-[#7c3aed] shrink-0">
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#7c3aed] shrink-0"></span>
+            <div class="min-w-0">
+              <div class="reason-name text-xs sm:text-sm font-bold text-slate-900 truncate">Cotangente <span class="reason-formula-hint font-normal text-slate-500">(cotg α)</span></div>
               <div class="reason-desc text-[11px] text-slate-500">Corte en recta y = 1</div>
             </div>
           </div>
@@ -323,11 +315,11 @@
 
         <!-- Secante -->
         <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
-          <div class="flex items-center gap-2 min-w-0">
-            <input type="checkbox" id="chk_sec" class="w-4 h-4 rounded cursor-pointer accent-[#ea580c] shrink-0">
-            <span class="w-3 h-3 rounded-full bg-[#ea580c] shrink-0"></span>
-            <div class="truncate">
-              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Secante <span class="reason-formula-hint font-normal text-slate-500">(sec α)</span></div>
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <input type="checkbox" id="chk_sec" class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded cursor-pointer accent-[#ea580c] shrink-0">
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#ea580c] shrink-0"></span>
+            <div class="min-w-0">
+              <div class="reason-name text-xs sm:text-sm font-bold text-slate-900 truncate">Secante <span class="reason-formula-hint font-normal text-slate-500">(sec α)</span></div>
               <div class="reason-desc text-[11px] text-slate-500">Corte tangente en eje X</div>
             </div>
           </div>
@@ -336,11 +328,11 @@
 
         <!-- Cosecante -->
         <label class="reason-item flex items-center justify-between p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition cursor-pointer select-none">
-          <div class="flex items-center gap-2 min-w-0">
-            <input type="checkbox" id="chk_csc" class="w-4 h-4 rounded cursor-pointer accent-[#0891b2] shrink-0">
-            <span class="w-3 h-3 rounded-full bg-[#0891b2] shrink-0"></span>
-            <div class="truncate">
-              <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">Cosecante <span class="reason-formula-hint font-normal text-slate-500">(cosec α)</span></div>
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <input type="checkbox" id="chk_csc" class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded cursor-pointer accent-[#0891b2] shrink-0">
+            <span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#0891b2] shrink-0"></span>
+            <div class="min-w-0">
+              <div class="reason-name text-xs sm:text-sm font-bold text-slate-900 truncate">Cosecante <span class="reason-formula-hint font-normal text-slate-500">(cosec α)</span></div>
               <div class="reason-desc text-[11px] text-slate-500">Corte tangente en eje Y</div>
             </div>
           </div>
@@ -716,8 +708,8 @@
 
       // Cabecera e inputs
       const degLabel = Number.isInteger(deg) ? `${deg}°` : `${deg.toFixed(1)}°`;
-      headerAngleDeg.textContent = degLabel;
-      headerAngleRad.textContent = formatRadians(deg);
+      if (headerAngleDeg) headerAngleDeg.textContent = degLabel;
+      if (headerAngleRad) headerAngleRad.textContent = formatRadians(deg);
       angleSlider.value = deg;
       if (document.activeElement !== angleInput) {
         angleInput.value = deg;
